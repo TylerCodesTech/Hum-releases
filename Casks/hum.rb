@@ -1,8 +1,8 @@
 cask "hum" do
-  version "2026.3.4.0"
-  sha256 "c226dfc3076cf7573ce798252699bc1603ef973832353383d831ffb0d8c912d1"
+  version "2026.3.5.0"
+  sha256 "179d6acd46b59b668b938555da1aebe647d6c9ac943b6bd8a083f32ca98e101b"
 
-  url "https://github.com/TylerCodesTech/Hum-releases/releases/download/hum-v2026.3.4.0/Hum_2026.3.4.0_darwin_universal.dmg"
+  url "https://github.com/TylerCodesTech/Hum-releases/releases/download/hum-v2026.3.5.0/Hum_2026.3.5.0_darwin_universal.dmg"
   name "Hum"
   desc "Editor for Symitar PowerOn with AI chat and spec task lists"
   homepage "https://github.com/TylerCodesTech/Hum-releases"
