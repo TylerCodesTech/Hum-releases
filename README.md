@@ -60,13 +60,13 @@ Local-only mode keeps everything on local models. Member-data redaction replaces
 
 ### The rest
 
-- Outline, records and fields browser, breadcrumbs, folding, Go to File and Find References.
+- Breadcrumbs, folding, Go to Symbol, Go to File and Find References.
 - Tabs, split editors, pop-out windows and several projects open at once.
 - Find and replace across files, snippets, and side by side file compare.
 - Light and dark, following your computer if you want. Every keyboard shortcut can be changed.
 - Markdown and HTML files open with a live preview.
 
-<img src="docs/readme/dark.png" alt="Hum in dark mode with the outline of a specfile in the sidebar" width="100%">
+<img src="docs/readme/dark.png" alt="Hum in dark mode with a specfile open" width="100%">
 
 ## Install
 
