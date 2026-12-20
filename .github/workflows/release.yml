@@ -48,6 +48,7 @@ jobs:
             exit 1
           fi
           signer="$(jq -r '.devDependencies["@tauri-apps/cli"] // ""' "$RUNNER_TEMP/package.json")"
+          signer="${signer#[~^]}"
           if ! [[ "$signer" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Could not read the Tauri CLI version from the Hum source"
             exit 1
