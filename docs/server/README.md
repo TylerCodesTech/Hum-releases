@@ -204,7 +204,7 @@ To restore: stop the app, roll back or restore the two datasets, make sure `mast
 
 ## Python runs and the host connection
 
-Both are off. Hum says so when someone tries them. Turn one on by adding a line under `environment:` in the app's YAML.
+Both are off. Hum says so when someone tries them. Turn one on by adding its line under `environment:` in the app's YAML.
 
 ```yaml
       HUM_ALLOW_PYTHON: "1"
