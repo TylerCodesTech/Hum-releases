@@ -96,6 +96,14 @@ Hum is not signed with an Apple or Microsoft certificate yet, so each system ask
 - **macOS:** open Hum, dismiss the warning, then open **System Settings → Privacy & Security** and choose **Open Anyway**.
 - **Windows:** on the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
 
+## Hum Server
+
+Hum Server is Hum in a browser. It runs in a container on a NAS or server of your own, and you and your coworkers open it at an address you choose. Projects stay on that machine.
+
+Each person signs in with their own account and has their own workspaces, saved keys and settings. Owners invite people and can share folders with everyone. Hum Server updates itself.
+
+The [install guide](docs/server/README.md) covers TrueNAS with a Cloudflare tunnel. The image is `ghcr.io/tylercodestech/hum-server`.
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |

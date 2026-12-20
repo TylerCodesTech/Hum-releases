@@ -51,7 +51,7 @@ Hum checks Cloudflare's sign-in on every request once it has these two values. A
 
 ## 3. Install the app
 
-1. Open [`compose.yaml`](compose.yaml) in a text editor and replace every `REPLACE-...` value. There are eight.
+1. Open [`compose.yaml`](compose.yaml) in a text editor and replace every `REPLACE-...` value. There are seven.
 2. In TrueNAS, go to **Apps → Discover Apps**. Open the menu next to **Custom App** and choose **Install via YAML**.
 3. For **Name**, type `hum`. Paste the file into **Custom Config** and choose **Save**.
 
@@ -76,7 +76,7 @@ can't be read without it, and Hum won't start if it goes missing.
 ------------------------------------------------------------
 
 ------------------------------------------------------------
-Hum Server setup code:  XXXX-XXXX-XXXX
+Hum Server setup code:  XXXX-XXXX-XXXX-XXXX
 Open https://REPLACE-HUM-ADDRESS in a browser and type this code to make the first owner.
 ------------------------------------------------------------
 ```
