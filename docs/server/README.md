@@ -34,6 +34,8 @@ On **Datasets**, add `hum` in your pool, then `data` and `workspaces` inside it,
 
 Keep `hum-key` outside `hum`, as shown. Saved API keys, Git tokens and two-step sign-in secrets are encrypted in `data` with the key in `hum-key`. A snapshot or copy of `data` alone is then useless to anyone who gets hold of it. For the same reason, do not back the two up to the same place.
 
+You can name the datasets differently. Then change the three `source:` lines in `compose.yaml` to match.
+
 Leave **Exec** on for the `data` dataset (it is on by default). Updates are stored there and run from there.
 
 ## 2. Add a Cloudflare Access application
