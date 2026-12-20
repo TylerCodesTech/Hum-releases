@@ -1,6 +1,6 @@
 # Author: t.mccall
 # Created Date: 2026-11-14
-# Last Revision: 2026-11-17 by t.mccall
+# Last Revision: 2026-12-20 by t.mccall
 # Called by: none
 
 name: Release Hum
@@ -29,6 +29,8 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       shown: ${{ steps.version.outputs.shown }}
+      stored: ${{ steps.version.outputs.stored }}
+      signer: ${{ steps.version.outputs.signer }}
       body: ${{ steps.notes.outputs.body }}
     steps:
       - uses: actions/checkout@v4
@@ -39,9 +41,15 @@ jobs:
           REF: ${{ inputs.ref }}
           EXPECTED: ${{ inputs.version }}
         run: |
-          stored="$(gh api "repos/TylerCodesTech/Hum/contents/hum-desktop/package.json?ref=${REF}" -H 'Accept: application/vnd.github.raw' | jq -r .version)"
+          gh api "repos/TylerCodesTech/Hum/contents/hum-desktop/package.json?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/package.json"
+          stored="$(jq -r .version "$RUNNER_TEMP/package.json")"
           if ! [[ "$stored" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Could not read the version from the Hum source"
+            exit 1
+          fi
+          signer="$(jq -r '.devDependencies["@tauri-apps/cli"] // ""' "$RUNNER_TEMP/package.json")"
+          if ! [[ "$signer" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not read the Tauri CLI version from the Hum source"
             exit 1
           fi
           IFS=. read -r year major packed <<< "$stored"
@@ -51,8 +59,12 @@ jobs:
             exit 1
           fi
           echo "Releasing Hum $shown (stored as $stored)"
-          echo "shown=${shown}" >> "$GITHUB_OUTPUT"
-          echo "tag=hum-v${shown}" >> "$GITHUB_OUTPUT"
+          {
+            echo "shown=${shown}"
+            echo "stored=${stored}"
+            echo "signer=${signer}"
+            echo "tag=hum-v${shown}"
+          } >> "$GITHUB_OUTPUT"
       - name: Check the release notes
         id: notes
         env:
@@ -151,8 +163,126 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           args: ${{ matrix.args }} --config src-tauri/tauri.ci.conf.json
+  server:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - name: Check secrets
+        env:
+          SOURCE: ${{ secrets.HUM_SOURCE_TOKEN }}
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PUB: ${{ secrets.HUM_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$SOURCE" ] || [ -z "$KEY" ] || [ -z "$PUB" ]; then
+            echo "::error::Add the HUM_SOURCE_TOKEN, TAURI_SIGNING_PRIVATE_KEY and HUM_UPDATER_PUBKEY secrets to this repository first"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: TylerCodesTech/Hum
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.HUM_SOURCE_TOKEN }}
+          persist-credentials: false
+      - name: Check the server version
+        env:
+          STORED: ${{ needs.prepare.outputs.stored }}
+        run: |
+          found="$(sed -n 's/^version = "\(.*\)"$/\1/p' hum-desktop/src-tauri/crates/hum-server/Cargo.toml | head -n 1)"
+          if [ "$found" != "$STORED" ]; then
+            echo "::error::Hum is at $STORED but Hum Server is at ${found:-no version}. Set the version with npm run version:set in the Hum source so both match."
+            exit 1
+          fi
+      - name: Read the update key
+        id: key
+        env:
+          PUB: ${{ secrets.HUM_UPDATER_PUBKEY }}
+        run: echo "pub=$(printf '%s' "$PUB" | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        id: image
+        with:
+          context: hum-desktop
+          file: hum-desktop/server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ghcr.io/tylercodestech/hum-server:${{ needs.prepare.outputs.shown }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.prepare.outputs.shown }}
+          build-args: |
+            HUM_UPDATER_PUBKEY=${{ steps.key.outputs.pub }}
+            HUM_GITHUB_CLIENT_ID=${{ vars.HUM_GITHUB_CLIENT_ID }}
+            HUM_GITLAB_CLIENT_ID=${{ vars.HUM_GITLAB_CLIENT_ID }}
+  server-files:
+    needs: [prepare, release, server]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    env:
+      IMAGE: ghcr.io/tylercodestech/hum-server@${{ needs.server.outputs.digest }}
+      FILE: hum-server_${{ needs.prepare.outputs.shown }}_linux_x86_64
+      STORED: ${{ needs.prepare.outputs.stored }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Take the server out of the image
+        run: |
+          docker pull "$IMAGE"
+          for program in hum-server hum-launch; do
+            said="$(docker run --rm --entrypoint "/opt/hum/${program}" "$IMAGE" --version)"
+            if [ "$said" != "${program} ${STORED}" ]; then
+              echo "::error::The image's ${program} says \"${said}\", not \"${program} ${STORED}\""
+              exit 1
+            fi
+          done
+          container="$(docker create "$IMAGE")"
+          docker cp "${container}:/opt/hum/hum-server" "$RUNNER_TEMP/$FILE"
+          docker rm "$container" > /dev/null
+          ls -l "$RUNNER_TEMP/$FILE"
+      - name: Sign the server
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          SIGNER: ${{ needs.prepare.outputs.signer }}
+        run: |
+          TAURI_SIGNING_PRIVATE_KEY="$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '[:space:]')"
+          export TAURI_SIGNING_PRIVATE_KEY
+          npx --yes "@tauri-apps/cli@${SIGNER}" signer sign --app-version "$STORED" "$RUNNER_TEMP/$FILE" > /dev/null
+      - name: Write server.json
+        env:
+          HUM_UPDATER_PUBKEY: ${{ secrets.HUM_UPDATER_PUBKEY }}
+          BODY: ${{ needs.prepare.outputs.body }}
+        run: |
+          printf '%s\n' "$BODY" | grep '^- ' > "$RUNNER_TEMP/notes.md" || true
+          node scripts/server-manifest.mjs "$RUNNER_TEMP/$FILE" "$RUNNER_TEMP/$FILE.sig" "$STORED" "https://github.com/TylerCodesTech/Hum-releases/releases/download/${TAG}/${FILE}" "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/server.json"
+          cat "$RUNNER_TEMP/server.json"
+      - name: Add the server files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/$FILE" "$RUNNER_TEMP/$FILE.sig" "$RUNNER_TEMP/server.json" --clobber
   publish:
-    needs: [prepare, release]
+    needs: [prepare, release, server-files]
+    permissions:
+      contents: write
+      packages: write
     uses: ./.github/workflows/publish.yml
     with:
       tag: ${{ needs.prepare.outputs.tag }}
