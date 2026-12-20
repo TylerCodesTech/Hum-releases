@@ -14,7 +14,7 @@ Every value you must replace is written as `REPLACE-...`. Fill this in first and
 
 | In this guide | What it is | Yours |
 | --- | --- | --- |
-| TrueNAS version | **System → General Settings**, or the dashboard | |
+| TrueNAS version | Shown on the dashboard under **System Information** | |
 | `REPLACE-POOL` | The pool that will hold Hum's datasets, such as `tank` | |
 | `REPLACE-NAS-ADDRESS` | The NAS's address on your network, such as `192.168.1.10` | |
 | `REPLACE-HUM-ADDRESS` | The address people will open, such as `hum.example.com` | |
@@ -24,7 +24,7 @@ Every value you must replace is written as `REPLACE-...`. Fill this in first and
 
 ## 1. Make three datasets
 
-On **Datasets**, add these with the **Apps** dataset preset. That preset lets the `apps` group (id 568) write to them. Hum runs as user and group 568, never as root.
+On **Datasets**, add `hum` in your pool, then `data` and `workspaces` inside it, then `hum-key` in the pool beside `hum`. Choose the **Apps** dataset preset for each. That preset lets the `apps` group (id 568) write to them. Hum runs as user and group 568, never as root.
 
 | Dataset | Mounted in the container at | Holds |
 | --- | --- | --- |
@@ -230,6 +230,7 @@ Both are off. Hum says so when someone tries them. Turn one on by adding a line 
 | `The secret store at /data/secrets.vault needs its master key, and /run/hum/master.key is missing` | Put your backup of `master.key` back in `hum-key`. Do not let Hum make a new key: it cannot open the old store. |
 | The browser says `Open Hum through its Cloudflare address.` | You opened the NAS address directly, or the hostname is not covered by the Access application, or the AUD tag is from another application. |
 | The log says `Nobody can get in through Cloudflare Access right now.` | Hum cannot fetch Cloudflare's keys. Check the team name, and that the NAS can reach the internet. |
+| Signing in fails with `This request didn't come from Hum's own page, so it was refused` | `HUM_PUBLIC_URL` in the YAML is not the address you opened. It must be `https://REPLACE-HUM-ADDRESS` exactly. |
 | Cloudflare shows a 502 page | The route's **Service URL** is wrong, or `cloudflared` cannot reach the NAS on port 30080. |
 | You need the setup code again | Open the log. Hum prints a new code at each start until the first owner exists. |
 | Settings says this copy cannot update itself | The line under it gives the reason. A new version then arrives only when you change the image tag. |
