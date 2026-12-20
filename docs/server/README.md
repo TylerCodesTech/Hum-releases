@@ -76,7 +76,7 @@ can't be read without it, and Hum won't start if it goes missing.
 ------------------------------------------------------------
 
 ------------------------------------------------------------
-Hum Server setup code:  XXXX-XXXX-XXXX-XXXX
+Hum Server setup code:  xxxx-xxxx-xxxx-xxxx
 Open https://REPLACE-HUM-ADDRESS in a browser and type this code to make the first owner.
 ------------------------------------------------------------
 ```
@@ -188,7 +188,7 @@ The image only decides which version is built in. Pull a newer one when you like
 2. On **Apps → Installed**, stop **hum**.
 3. Delete the folder `/mnt/REPLACE-POOL/hum/data/app/versions`. It holds only downloaded versions.
 4. Choose **Edit** and set the image tag to the version you want, such as `ghcr.io/tylercodestech/hum-server:2026.4.0.1`. Skip this if the version built into your image is the one you want.
-5. Start the app.
+5. Start the app. The log says `Version ... is not on this server, so the version built into this image is run`.
 
 If the log then says `This data was made by a newer Hum. Update Hum to open it`, the newer version changed how accounts are stored. Roll the `data` dataset back to the snapshot from before the update, or go forward again.
 
