@@ -17,9 +17,9 @@ services:
     tmpfs:
       - /tmp:size=256m
     environment:
-      HUM_PUBLIC_URL: https://REPLACE-HUM-ADDRESS
-      HUM_ACCESS_TEAM: REPLACE-TEAM-NAME
-      HUM_ACCESS_AUD: REPLACE-AUD-TAG
+      HUM_PUBLIC_URL: "https://REPLACE-HUM-ADDRESS"
+      HUM_ACCESS_TEAM: "REPLACE-TEAM-NAME"
+      HUM_ACCESS_AUD: "REPLACE-AUD-TAG"
     volumes:
       - type: bind
         source: /mnt/REPLACE-POOL/hum/data
