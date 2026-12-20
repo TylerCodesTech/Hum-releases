@@ -1,0 +1,52 @@
+# Author: t.mccall
+# Created Date: 2026-12-20
+# Last Revision: 2026-12-20 by t.mccall
+# Called by: none
+
+services:
+  hum:
+    image: ghcr.io/tylercodestech/hum-server:latest
+    restart: unless-stopped
+    init: true
+    user: "568:568"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      HUM_PUBLIC_URL: https://REPLACE-HUM-ADDRESS
+      HUM_ACCESS_TEAM: REPLACE-TEAM-NAME
+      HUM_ACCESS_AUD: REPLACE-AUD-TAG
+    volumes:
+      - type: bind
+        source: /mnt/REPLACE-POOL/hum/data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/REPLACE-POOL/hum/workspaces
+        target: /workspaces
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/REPLACE-POOL/hum-key
+        target: /run/hum
+        bind:
+          create_host_path: false
+    ports:
+      - "REPLACE-NAS-ADDRESS:30080:8080"
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+          pids: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
