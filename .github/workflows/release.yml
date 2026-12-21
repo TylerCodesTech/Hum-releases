@@ -41,7 +41,7 @@ jobs:
           REF: ${{ inputs.ref }}
           EXPECTED: ${{ inputs.version }}
         run: |
-          gh api "repos/TylerCodesTech/Hum/contents/hum-desktop/package.json?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/package.json"
+          gh api "repos/TylerCodesTech/Hum/contents/package.json?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/package.json"
           stored="$(jq -r .version "$RUNNER_TEMP/package.json")"
           if ! [[ "$stored" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Could not read the version from the Hum source"
@@ -73,7 +73,7 @@ jobs:
           REF: ${{ inputs.ref }}
           SHOWN: ${{ steps.version.outputs.shown }}
         run: |
-          gh api "repos/TylerCodesTech/Hum/contents/hum-desktop/src/whatsNew.ts?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/whatsNew.ts"
+          gh api "repos/TylerCodesTech/Hum/contents/src/whatsNew.ts?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/whatsNew.ts"
           if ! node scripts/release-notes.mjs "$RUNNER_TEMP/whatsNew.ts" "$SHOWN" > "$RUNNER_TEMP/body.md" 2> "$RUNNER_TEMP/problem.txt"; then
             echo "::error::$(cat "$RUNNER_TEMP/problem.txt")"
             exit 1
@@ -130,20 +130,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Install packages
-        working-directory: hum-desktop
         run: npm ci
       - name: Write the release config
-        working-directory: hum-desktop
         shell: bash
         env:
           HUM_UPDATER_PUBKEY: ${{ secrets.HUM_UPDATER_PUBKEY }}
         run: |
           node -e "
             const fs = require('fs');
-            const conf = JSON.parse(fs.readFileSync('src-tauri/tauri.release.conf.json', 'utf8'));
+            const conf = JSON.parse(fs.readFileSync('desktop/tauri.release.conf.json', 'utf8'));
             const pubkey = process.env.HUM_UPDATER_PUBKEY.replace(/\s+/g, '');
             conf.plugins = { ...conf.plugins, updater: { ...conf.plugins?.updater, pubkey } };
-            fs.writeFileSync('src-tauri/tauri.ci.conf.json', JSON.stringify(conf, null, 2));
+            fs.writeFileSync('desktop/tauri.ci.conf.json', JSON.stringify(conf, null, 2));
           "
       - uses: tauri-apps/tauri-action@v0
         env:
@@ -152,7 +150,6 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           HUM_UPDATER_PUBKEY: ${{ secrets.HUM_UPDATER_PUBKEY }}
         with:
-          projectPath: hum-desktop
           owner: TylerCodesTech
           repo: Hum-releases
           releaseCommitish: main
@@ -163,7 +160,7 @@ jobs:
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
-          args: ${{ matrix.args }} --config src-tauri/tauri.ci.conf.json
+          args: ${{ matrix.args }} --config desktop/tauri.ci.conf.json
   server:
     needs: prepare
     runs-on: ubuntu-latest
@@ -193,7 +190,7 @@ jobs:
         env:
           STORED: ${{ needs.prepare.outputs.stored }}
         run: |
-          found="$(sed -n 's/^version = "\(.*\)"$/\1/p' hum-desktop/src-tauri/crates/hum-server/Cargo.toml | head -n 1)"
+          found="$(sed -n 's/^version = "\(.*\)"$/\1/p' server/Cargo.toml | head -n 1)"
           if [ "$found" != "$STORED" ]; then
             echo "::error::Hum is at $STORED but Hum Server is at ${found:-no version}. Set the version with npm run version:set in the Hum source so both match."
             exit 1
@@ -212,8 +209,8 @@ jobs:
       - uses: docker/build-push-action@v7
         id: image
         with:
-          context: hum-desktop
-          file: hum-desktop/server/Dockerfile
+          context: .
+          file: server/Dockerfile
           platforms: linux/amd64
           push: true
           provenance: false

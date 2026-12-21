@@ -26,7 +26,7 @@ for (const m of source.matchAll(entry)) {
 
 const found = entries.find((e) => e.version === version);
 if (!found || found.notes.length === 0) {
-  console.error(`No release notes for Hum ${version}. Add an entry for ${version} to hum-desktop/src/whatsNew.ts in the Hum source, merge it, then run the release again.`);
+  console.error(`No release notes for Hum ${version}. Add an entry for ${version} to src/whatsNew.ts in the Hum source, merge it, then run the release again.`);
   process.exit(1);
 }
 
