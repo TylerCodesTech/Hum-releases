@@ -1,6 +1,6 @@
 # Author: t.mccall
 # Created Date: 2026-11-14
-# Last Revision: 2026-12-20 by t.mccall
+# Last Revision: 2026-12-21 by t.mccall
 # Called by: release.yml
 
 name: Publish release
@@ -35,8 +35,10 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: docker/login-action@v4
+      - name: Sign in to the registry (docker/login-action v4.8.0)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -65,7 +67,18 @@ jobs:
           fi
           IFS=. read -r year major minor bugfix <<< "$shown"
           stored="${year}.${major}.$((10#$minor * 1000 + 10#$bugfix))"
-          gh release download "$TAG" --pattern server.json --dir "$RUNNER_TEMP" --clobber
+          gh release download "$TAG" --pattern server.json --pattern latest.json --dir "$RUNNER_TEMP" --clobber
+          if [ "$(jq -r .version "$RUNNER_TEMP/latest.json")" != "$stored" ]; then
+            echo "::error::latest.json on $TAG should be for version $stored"
+            exit 1
+          fi
+          for platform in darwin-aarch64 darwin-x86_64 linux-x86_64 windows-x86_64; do
+            if [ -z "$(jq -r --arg p "$platform" '.platforms[$p] | select(.url and .signature) | .url' "$RUNNER_TEMP/latest.json")" ]; then
+              echo "::error::latest.json on $TAG has no update for $platform, so Hum on that system would not update itself. Open the Release Hum run for this version, choose Re-run all jobs, and it is checked again."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
           file="hum-server_${shown}_linux_x86_64"
           address="https://github.com/TylerCodesTech/Hum-releases/releases/download/${TAG}/${file}"
           if [ "$(jq -r .version "$RUNNER_TEMP/server.json")" != "$stored" ] || [ "$(jq -r '.platforms["linux-x86_64"].url' "$RUNNER_TEMP/server.json")" != "$address" ] || [ -z "$(jq -r '.platforms["linux-x86_64"].signature // ""' "$RUNNER_TEMP/server.json")" ]; then
@@ -89,8 +102,10 @@ jobs:
     needs: publish
     if: inputs.publish
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: docker/login-action@v4
+      - name: Sign in to the registry (docker/login-action v4.8.0)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

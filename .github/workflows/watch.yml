@@ -1,6 +1,6 @@
 # Author: t.mccall
 # Created Date: 2026-11-17
-# Last Revision: 2026-11-17 by t.mccall
+# Last Revision: 2026-12-21 by t.mccall
 # Called by: none
 
 name: Watch for a new Hum version
@@ -8,7 +8,7 @@ run-name: Watch for a new Hum version
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7-59/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Start a release when the source has a version that was never released
         env:
