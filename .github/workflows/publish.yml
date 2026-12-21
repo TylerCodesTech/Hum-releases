@@ -1,6 +1,6 @@
 # Author: t.mccall
 # Created Date: 2026-11-14
-# Last Revision: 2026-11-14 by t.mccall
+# Last Revision: 2026-12-20 by t.mccall
 # Called by: release.yml
 
 name: Publish release
@@ -27,12 +27,21 @@ on:
 
 permissions:
   contents: write
+  packages: write
+
+env:
+  IMAGE: ghcr.io/tylercodestech/hum-server
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Check the installers and publish
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check the installers and the server, then publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -42,18 +51,54 @@ jobs:
           assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
           echo "$assets"
           missing=0
-          for want in '^latest\.json$' '\.dmg$' '\.exe$' '\.msi$' '\.AppImage$' '\.deb$' '\.rpm$' '\.app\.tar\.gz$'; do
-            if ! echo "$assets" | grep -Eq "$want"; then
+          for want in '^latest\.json$' '\.dmg$' '\.exe$' '\.msi$' '\.AppImage$' '\.deb$' '\.rpm$' '\.app\.tar\.gz$' '^server\.json$' '^hum-server_.*_linux_x86_64$' '^hum-server_.*_linux_x86_64\.sig$'; do
+            if ! grep -Eq "$want" <<< "$assets"; then
               echo "::error::The release $TAG has no file matching $want"
               missing=1
             fi
           done
           if [ "$missing" -ne 0 ]; then exit 1; fi
+          shown="${TAG#hum-v}"
+          if ! [[ "$shown" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag $TAG does not end in a version such as 2026.2.1.0"
+            exit 1
+          fi
+          IFS=. read -r year major minor bugfix <<< "$shown"
+          stored="${year}.${major}.$((10#$minor * 1000 + 10#$bugfix))"
+          gh release download "$TAG" --pattern server.json --dir "$RUNNER_TEMP" --clobber
+          file="hum-server_${shown}_linux_x86_64"
+          address="https://github.com/TylerCodesTech/Hum-releases/releases/download/${TAG}/${file}"
+          if [ "$(jq -r .version "$RUNNER_TEMP/server.json")" != "$stored" ] || [ "$(jq -r '.platforms["linux-x86_64"].url' "$RUNNER_TEMP/server.json")" != "$address" ] || [ -z "$(jq -r '.platforms["linux-x86_64"].signature // ""' "$RUNNER_TEMP/server.json")" ]; then
+            echo "::error::server.json on $TAG should be for version $stored with the download address $address and a signature"
+            exit 1
+          fi
+          if ! grep -Fxq "$file" <<< "$assets"; then
+            echo "::error::The release $TAG has no file named $file"
+            exit 1
+          fi
+          if ! docker buildx imagetools inspect "${IMAGE}:${shown}" > /dev/null; then
+            echo "::error::The image ${IMAGE}:${shown} is not in the registry"
+            exit 1
+          fi
           if [ "$PUBLISH" = "true" ]; then
             gh release edit "$TAG" --draft=false --latest
           else
             echo "Left $TAG as a draft"
           fi
+  image:
+    needs: publish
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point the latest image at this release
+        env:
+          TAG: ${{ inputs.tag }}
+        run: docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}:${TAG#hum-v}"
   cask:
     needs: publish
     if: inputs.publish
